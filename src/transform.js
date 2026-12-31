@@ -1,0 +1,9 @@
+import YAML from 'yaml';
+import {XMLParser,XMLBuilder,XMLValidator} from 'fast-xml-parser';
+const xp=new XMLParser({ignoreAttributes:false,attributeNamePrefix:'@_',parseTagValue:false});
+const xb=new XMLBuilder({ignoreAttributes:false,attributeNamePrefix:'@_',format:true,indentBy:'  '});
+export function parseCSV(s){let rows=[],row=[],v='',q=false;for(let i=0;i<s.length;i++){let c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"'){if(v)throw Error('Unexpected quote in CSV field');q=true}else if(c===','){row.push(v);v=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(v);v='';if(row.some(x=>x!==''))rows.push(row);row=[]}else v+=c}if(q)throw Error('Unclosed quoted CSV field');if(v!==''||row.length){row.push(v);rows.push(row)}if(!rows.length)return[];let h=rows[0].map((x,i)=>x.trim()||'column_'+(i+1));return rows.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])));}
+export function toCSV(a){if(!Array.isArray(a)||!a.every(x=>x&&typeof x==='object'&&!Array.isArray(x)))throw Error('CSV output requires an array of JSON objects');let h=[...new Set(a.flatMap(Object.keys))];let esc=x=>{let s=x==null?'':typeof x==='object'?JSON.stringify(x):String(x);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};return [h.map(esc).join(','),...a.map(r=>h.map(k=>esc(r[k])).join(','))].join('\r\n')}
+export function parseData(s,f){if(f==='json')return JSON.parse(s);if(f==='yaml')return YAML.parse(s);if(f==='csv')return parseCSV(s);if(f==='xml'){let e=XMLValidator.validate(s);if(e!==true)throw Error(e.err?.msg||'Invalid XML');return xp.parse(s)}throw Error('Unsupported format')}
+export function convert(s,from,to){let x=parseData(s,from);if(to==='json')return JSON.stringify(x,null,2);if(to==='yaml')return YAML.stringify(x,{indent:2});if(to==='csv')return toCSV(x);if(to==='xml')return xb.build(x);throw Error('Unsupported format')}
+export function format(s,f){return convert(s,f,f)}
