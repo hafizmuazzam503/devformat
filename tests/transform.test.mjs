@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseCSV,toCSV,format,convert} from '../src/transform.js';
+test('CSV parses quoted commas and escaped quotes',()=>assert.deepEqual(parseCSV('name,note\nA,"hello, world"\nB,"say ""hi"""'),[{name:'A',note:'hello, world'},{name:'B',note:'say "hi"'}]));
+test('CSV rejects unclosed quotes',()=>assert.throws(()=>parseCSV('a,b\n1,"oops')));
+test('JSON formatting is stable',()=>assert.equal(format('{"a":1}','json'),'{\n  "a": 1\n}'));
+test('YAML converts to JSON',()=>assert.deepEqual(JSON.parse(convert('enabled: true\ncount: 3','yaml','json')),{enabled:true,count:3}));
+test('JSON converts to CSV',()=>assert.equal(convert('[{"name":"A","score":3}]','json','csv'),'name,score\r\nA,3'));
+test('XML converts to JSON',()=>assert.deepEqual(JSON.parse(convert('<item><name>widget</name></item>','xml','json')),{item:{name:'widget'}}));
+test('malformed XML is rejected',()=>assert.throws(()=>format('<a><b></a>','xml')));
+test('CSV round trips comma and newline content',()=>assert.deepEqual(parseCSV(toCSV([{name:'A, B',note:'line1\nline2'}])),[{name:'A, B',note:'line1\nline2'}]));
